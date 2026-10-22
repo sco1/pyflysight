@@ -1,6 +1,11 @@
 # Changelog
 Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (`<major>`.`<minor>`.`<patch>`)
 
+## `[X.X.X]`
+### Changed
+* Python 3.12 is now the minimum supported version
+* (Internal) Replace the `sco1-misc` dependency with `tkdlg` for GUI file & directory prompts.
+
 ## `[0.10.0]`
 ### Added
 * #65 Add functionality to interact with the FlySight firmware API

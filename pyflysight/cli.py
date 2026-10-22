@@ -3,7 +3,7 @@ import typing as t
 from pathlib import Path
 
 import typer
-from sco1_misc.prompts import prompt_for_dir, prompt_for_file
+from tkdlg.prompts import prompt_for_dir, prompt_for_file
 from typer.main import get_command
 
 from pyflysight import FlysightType
