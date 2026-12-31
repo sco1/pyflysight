@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import typing as t
 from collections import abc, defaultdict, deque
+from contextlib import suppress
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
@@ -14,10 +15,11 @@ from pyflysight import FlysightType, HEADER_PARTITION_KEYWORD, NUMERIC_T
 from pyflysight.exceptions import (
     HeadingParseError,
     MultipleChildLogsError,
+    NoLogsFoundError,
     NoProcessedFlightLogError,
     RawLogParseError,
 )
-from pyflysight.log_utils import get_idx, normalize_gps_location
+from pyflysight.log_utils import get_idx, locate_log_subdir, normalize_gps_location
 
 GPS_EPOCH = dt.datetime(year=1980, month=1, day=6, tzinfo=dt.UTC)
 
@@ -790,6 +792,10 @@ def parse_v2_log_directory(
     If `prefer_processed` is `True`, if a serialized `FlysightV2FlightLog` instance is discovered in
     the target directory it will be loaded rather than parsing the raw data files.
 
+    With the default raw filenames, you can also pass a parent directory containing a single
+    session. If there is no direct `SENSOR.CSV`, the parser searches the directory tree and
+    raises `MultipleChildLogsError` if more than one session is found.
+
     If `normalize_gps` is `True`, the GPS track data is normalized to start at `(0, 0)`
     """
     if prefer_processed:
@@ -798,6 +804,15 @@ def parse_v2_log_directory(
         except NoProcessedFlightLogError as e:
             print(e)
             print("Attempting to parse raw logging session data instead...")
+
+    if (
+        sensor_filename == "SENSOR.CSV"
+        and track_filename == "TRACK.CSV"
+        and not (log_directory / sensor_filename).exists()
+    ):
+        # Keep the existing missing-file error when there is no raw session.
+        with suppress(NoLogsFoundError):
+            log_directory = locate_log_subdir(log_directory, FlysightType.VERSION_2)
 
     sensor_filepath = log_directory / sensor_filename
     if not sensor_filepath.exists():
