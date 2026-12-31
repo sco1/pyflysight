@@ -6,7 +6,7 @@ import polars
 import pytest
 from polars.testing import assert_frame_equal
 
-from pyflysight.exceptions import HeadingParseError, RawLogParseError
+from pyflysight.exceptions import HeadingParseError, MultipleChildLogsError, RawLogParseError
 from pyflysight.flysight_proc import (
     FlysightV2,
     SensorInfo,
@@ -350,6 +350,32 @@ def test_directory_pipeline() -> None:
     assert data_log.track_data.shape == (1, 14)
     assert "IMU" in data_log.sensor_data
     assert data_log.device_info.device_id == "003e0038484e501420353131"
+
+
+def test_directory_pipeline_single_child() -> None:
+    top_dir = SAMPLE_DATA_DIR / "24-01-01"
+    expected = parse_v2_log_directory(top_dir / "04-20-00")
+    actual = parse_v2_log_directory(top_dir)
+
+    assert actual.device_info == expected.device_info
+    assert_frame_equal(actual.track_data, expected.track_data)
+    for sensor, data in expected.sensor_data.items():
+        assert_frame_equal(actual.sensor_data[sensor], data)
+
+
+def test_directory_pipeline_multiple_children_raises() -> None:
+    with pytest.raises(MultipleChildLogsError):
+        parse_v2_log_directory(SAMPLE_DATA_DIR / "24-04-20")
+
+
+def test_directory_pipeline_custom_filenames(tmp_path: Path) -> None:
+    session = SAMPLE_DATA_DIR / "24-01-01/04-20-00"
+    (tmp_path / "sensor.log").write_bytes((session / "SENSOR.CSV").read_bytes())
+    (tmp_path / "track.log").write_bytes((session / "TRACK.CSV").read_bytes())
+    actual = parse_v2_log_directory(
+        tmp_path, sensor_filename="sensor.log", track_filename="track.log"
+    )
+    assert_frame_equal(actual.track_data, parse_v2_log_directory(session).track_data)
 
 
 def test_directory_pipeline_normalize_gps() -> None:
